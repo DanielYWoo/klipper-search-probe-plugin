@@ -4,6 +4,7 @@ A plugin for bed slinger (Ender3) to use zeroclick/klicky.
 
 Zeroclick and Klicky/KlickyNG requires the probe dock mounted on the frame, so the toolhead can attach/detach by X and Y directions. But a bed slinger can only move on X direction. So this plugin allows the toolhead to lower the toolhead to attach the probe, and raise the toolhead to detach the probe.
 
+![demo](demo.webp)
 
 # Usage
 
