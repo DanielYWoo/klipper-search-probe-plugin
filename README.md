@@ -3,6 +3,8 @@
 Attach a ZeroClick / Klicky / KlickyNG magnetic probe on a bed slinger (e.g., Ender 3) using X/Z motion: the toolhead lowers over a frame-mounted dock until the probe clicks on, slides out in `+X`, and immediately homes Z to replace the temporary fake Z.
 
 ![demo](demo.webp)
+
+Below is an example of ZeroClick probe. Klicky setup would be very similar.
 ![example](example.jpg)
 
 ## Install
