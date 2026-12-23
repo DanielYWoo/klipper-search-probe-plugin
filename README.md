@@ -32,6 +32,8 @@ gcode:
     M117 Probe Attached
 ```
 
+Warning: To calibrate the plugin, you always keep your thumb on the power switch and shut it down immediately if the toolhead is moving down. And you need to measure the dock position on your printer, then replace and adjust the X138 Y95, and the Z30 in the script above. 
+
 Then restart klipper
 ```
 sudo service klipper restart
