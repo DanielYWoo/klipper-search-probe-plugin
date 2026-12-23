@@ -1,40 +1,60 @@
 # klipper-search-probe-plugin
 
-A plugin for bed slinger (Ender3) to use zeroclick/klicky.
-
-Zeroclick and Klicky/KlickyNG requires the probe dock mounted on the frame, so the toolhead can attach/detach by X/Y directions. But a bed slinger can only move on X/Z direction. So this plugin allows the toolhead to lower the toolhead to attach the probe, run z home and bed meshing, then raise the toolhead to detach the probe.
+Attach a ZeroClick / Klicky / KlickyNG magnetic probe on a bed slinger (e.g., Ender 3) using X/Z motion: the toolhead lowers over a frame-mounted dock until the probe clicks on, slides out in `+X`, and immediately homes Z to replace the temporary fake Z.
 
 ![demo](demo.webp)
 ![example](example.jpg)
 
-# Usage
+## Install
 
-Put it under `~/klipper/klippy/extra`, and update your printer.cfg like this
-```
-[gcode_macro ATTACH_PROBE]
-description: Grab probe and IMMEDIATELY home Z to reset status
-gcode:
-    # 1. Homing/Clearance
-    {% if "xy" not in printer.toolhead.homed_axes %}
-        G28 X Y
-    {% else %}
-        FORCE_MOVE STEPPER=stepper_z DISTANCE=25 VELOCITY=5
-    {% endif %}
-    # 2. Run the Plugin
-    ATTACH_PROBE_SEARCH
-    # 3. THE RESET: Move to bed center and Home Z
-    # This "overwrites" the fake Z with real data
-    # Nozzle X138 Y95 = Probe at bed center
-    G90
-    G1 X138 Y95 F6000
-    G28.1 Z             # Use the raw G28 to avoid macro loops
-    G1 Z30 F900         # Safe lift
-    M117 Probe Attached
-```
+1. Copy the plugin into Klipper:
+   ```bash
+   cp attach_search.py ~/klipper/klippy/extras/
+   ```
 
-Warning: To calibrate the plugin, you always keep your thumb on the power switch and shut it down immediately if the toolhead is moving down. And you need to measure the dock position on your printer, then replace and adjust the X138 Y95, and the Z30 in the script above. 
+2. Add this to `printer.cfg` (requires `[probe]`):
+   ```ini
+   [force_move]
+   enable_force_move: True
 
-Then restart klipper
-```
-sudo service klipper restart
-```
+   [attach_search]
+   dock_x: 0.0           # Required: X aligned directly over dock magnets
+   dock_y: 10.0          # Required: Safe Y (bed corner, not center)
+   search_dist: 150.0    # Max downward search distance on Z (mm)
+   search_step: 1.0      # Z step size per probe check (mm)
+   search_speed: 5.0     # Downward speed for search and settle (mm/s)
+   slide_dist: 50.0      # +X slide-out distance after attach (mm)
+   attached_state: 0     # Probe state when attached (0=open, 1=TRIGGERED)
+   settle_dist: 0.5      # Extra Z drop after contact to seat magnets (mm)
+   settle_dwell: 1.0     # Pause before slide-out (seconds)
+
+   [gcode_macro ATTACH_PROBE]
+   description: Grab probe and immediately home Z
+   gcode:
+       {% if "xy" not in printer.toolhead.homed_axes %}
+           G28 X Y
+       {% else %}
+           FORCE_MOVE STEPPER=stepper_z DISTANCE=25 VELOCITY=5
+       {% endif %}
+       ATTACH_PROBE_SEARCH
+       G90
+       G1 X138 Y95 F6000   # Nozzle XY that puts probe at bed center
+       G28.1 Z             # Overwrite fake Z (raw G28 avoids macro loops)
+       G1 Z30 F900         # Safe Z lift
+       M117 Probe Attached
+   ```
+
+3. Restart Klipper:
+   ```bash
+   sudo service klipper restart
+   ```
+
+## Calibrate
+
+> Keep your hand on the power switch during testing—cut power if the toolhead misses the dock or keeps lowering.
+
+1. **`attached_state`** — Attach the probe manually and run `QUERY_PROBE`: set `0` for `open` or `1` for `TRIGGERED`.
+2. **`dock_x`, `dock_y`** — Run `G28 X Y`, then jog X/Y in the UI until the probe lines up to slide into the dock. Force-move Z down to dock height, then jog `X-` until the probe snaps into the dock. Record those coordinates as `dock_x` and `dock_y`.
+3. **`search_dist`, `slide_dist`** — Set `search_dist` to a safe maximum so a broken wire won't keep lowering the toolhead into the dock. Set `slide_dist` to the `+X` distance needed to slide the probe completely out of the dock.
+4. **Test & tune** — Keep your hand on the power switch. Start with `search_speed: 2.0`, `search_step: 0.5`, and `settle_dist: 0.0`, then run `ATTACH_PROBE_SEARCH` and adjust `dock_x` if misaligned. Raise `settle_dist` (e.g., `0.5`) if the probe drops during slide-out, and tune `search_speed` / `settle_dwell` once reliable.
+5. **Macro coords** — Set `G1 X138 Y95` to your `bed_center - probe_offset`, and adjust `G1 Z30` and `FORCE_MOVE DISTANCE=25` for clearance.
